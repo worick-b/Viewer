@@ -1,6 +1,6 @@
 > *Ultra-lightweight, hardware-accelerated image viewer for Windows — built in modern C++17 with Direct2D, WIC, libwebp, and ShawarmaUI.*
 
-**Worick B. — Viewer** is a fast, single-executable image viewer designed for instant startup, smooth zooming/panning, split-screen comparison, and native support for animated formats — with zero external runtime dependencies.
+**Worick B. — Image Viewer** is a fast, single-executable image viewer designed for instant startup, smooth zooming/panning, split-screen comparison, and native support for animated formats — with zero external runtime dependencies.
 
 ---
 
