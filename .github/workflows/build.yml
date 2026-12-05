@@ -53,5 +53,5 @@ jobs:
         with:
           tag_name: latest
           name: Latest Build
-          files: Worick B. Viewer.exe
+          files: Worick-B.Viewer.exe
           make_latest: true
