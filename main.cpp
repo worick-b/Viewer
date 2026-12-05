@@ -152,6 +152,14 @@ static void ApplyViewerTheme(ShawarmaUI::Theme theme) {
     g_ui.ApplyTheme(theme);
     g_ui.style.rounding = 12;
     g_ui.style.itemSpacingX = 6;
+
+    if (pSplitLineBrush) {
+        pSplitLineBrush->SetColor(g_ui.style.borderFocus.ToD2D());
+    }
+    if (g_ui.hwnd) {
+        BOOL dark = (theme != ShawarmaUI::Theme::LightClean) ? TRUE : FALSE;
+        DwmSetWindowAttribute(g_ui.hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+    }
 }
 
 static void CreateCheckerboardBrush() {
@@ -1169,7 +1177,7 @@ int main() {
     SetProcessDPIAware();
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-    g_ui.ApplyTheme(ShawarmaUI::Theme::TealGold);
+    g_ui.ApplyTheme(ShawarmaUI::Theme::CrimsonGold);
     g_ui.EnableThemePersistence(L"Worick B. Viewer");
     ApplyViewerTheme(g_ui.currentTheme);
 
