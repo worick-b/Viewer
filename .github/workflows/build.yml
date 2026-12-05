@@ -46,7 +46,7 @@ jobs:
             -ld2d1 -ldwrite -ldwmapi -lwindowscodecs -lole32 \
             -lgdi32 -lmsimg32 -lcomdlg32 -lshell32 -ladvapi32 \
             -Wl,--gc-sections -static -mwindows \
-            -o "Worick B. Viewer.exe"
+            -o "Worick-B.Viewer.exe"
 
       - name: Publish to Release
         uses: softprops/action-gh-release@v2
