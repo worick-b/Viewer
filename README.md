@@ -9,11 +9,11 @@
 | Feature | Details |
 | :--- | :--- |
 | **Engine** | Smooth GPU rendering with real-time zoom (`5%` up to `6400%`), drag-to-pan, rotation, and fullscreen mode (`F11`). |
-| **Native Static & Animated WebP Decoder** | Built-in RIFF/WebP animation composer (`ANMF` chunk parser + `libwebp`) with accurate per-frame delays, alpha premultiplication, and canvas disposal — alongside animated **GIF** support. |
-| **Multi-Resolution Icon & Cursor Inspector (`.ico` / `.cur`)** | Automatically sorts embedded icon layers from largest to smallest and lets you switch between resolutions on the fly (`1/6`, `16x16` up to `256x256`). |
+| **Native Static & Animated WebP Decoder** | Built-in RIFF/WebP animation composer, with accurate per-frame delays, alpha premultiplication, and canvas disposal — alongside animated **GIF** support. |
+| **Multi-Resolution Icon & Cursor Inspector** | Automatically sorts embedded icon layers from largest to smallest and lets you switch between resolutions on the fly (`1/6`, `16x16` up to `256x256`) (`.ico` / `.cur`). |
 | **Split-Screen Comparison Mode** | View two images side-by-side in independent viewports (`50/50`), expand either panel solo, and drag-and-drop files directly onto the left or right half. |
 | **Pixel Art & Smooth Filtering Toggle** | Switch instantly between **Nearest-Neighbor** (crisp pixel-art edges) and **Linear** interpolation. |
-| **Auto-Hiding Floating HUD (`ShawarmaUI`)** | Minimalist translucent control bar and resolution badge that automatically fade out after 2 seconds of inactivity and sync across 5 built-in themes (`Teal Gold`, `Neon Red`, `Cyber ​​Purple`, `Rose Gold`, `Light Clean`) with Windows Registry persistence. |
+| **Auto-Hiding Floating HUD [ShawarmaUI](https://github.com/worick-b/ShawarmaUI)** | Minimalist translucent control bar and resolution badge that automatically fade out after 2 seconds of inactivity and sync across 5 built-in themes. |
 | **It's** | `A personal project, don't expect a dev master blaster (12" Version)`. |
 
 ## 📂 Supported Formats
@@ -43,11 +43,3 @@
 | :--- | :--- |
 | **Instructions** | Place `ShawarmaUI.h` and `webp/` (`decode.h` + static `libwebp.a`) in the project directory, then compile into a standalone executable: |
 | **Command** | `g++ -Os -pipe -msse4.2 -fno-math-errno -fno-trapping-math -fno-rtti -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers -s -std=c++17 -I. main.cpp resource.o webp/libwebp.a -ld2d1 -ldwrite -ldwmapi -lwindowscodecs -lole32 -lgdi32 -lmsimg32 -lcomdlg32 -lshell32 -ladvapi32 -Wl,--gc-sections -static -mwindows -o "Worick B. Viewer.exe"` |
-
-## 🛠️ Tech Stack
-
-| Component | Details |
-| :--- | :--- |
-| **Language** | Modern C++17 (`std::filesystem`, `std::array`, `std::vector` — zero C-style arrays) |
-| **Graphics & Imaging** | Direct2D (`ID2D1HwndRenderTarget`), Windows Imaging Component (`IWICImagingFactory`), and `libwebp` |
-| **UI Overlay** | [ShawarmaUI](https://github.com/worick-b/ShawarmaUI) (Single-header C++17 GUI library) |
