@@ -19,7 +19,7 @@
 #include <vector>
 
 #include "webp/decode.h"
-#include "ShawarmaUI.h"
+#include "KiraThorneUI.h"
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -39,7 +39,7 @@ static ID2D1SolidColorBrush* pIconBrush = nullptr;
 static ID2D1SolidColorBrush* pSplitLineBrush = nullptr;
 static ID2D1StrokeStyle* pStrokeStyle = nullptr;
 
-static ShawarmaUI::Context g_ui;
+static KTUI::Context g_ui;
 
 template <class T>
 void SafeRelease(T** ppT) noexcept {
@@ -148,7 +148,7 @@ static void FitToWindow(int viewIdx, HWND hwnd) {
     vp.panY = 0.0f;
 }
 
-static void ApplyViewerTheme(ShawarmaUI::Theme theme) {
+static void ApplyViewerTheme(KTUI::Theme theme) {
     g_ui.ApplyTheme(theme);
     g_ui.style.rounding = 12;
     g_ui.style.itemSpacingX = 6;
@@ -157,7 +157,7 @@ static void ApplyViewerTheme(ShawarmaUI::Theme theme) {
         pSplitLineBrush->SetColor(g_ui.style.borderFocus.ToD2D());
     }
     if (g_ui.hwnd) {
-        BOOL dark = (theme != ShawarmaUI::Theme::LightClean) ? TRUE : FALSE;
+        BOOL dark = (theme != KTUI::Theme::LightGlass) ? TRUE : FALSE;
         DwmSetWindowAttribute(g_ui.hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
     }
 }
@@ -227,11 +227,11 @@ static void UpdateWindowTitle(HWND hwnd) {
 
     std::wstring title = L"Worick B. Viewer";
     if (state.splitScreen && !vp0.fileNameUtf8.empty() && !vp1.fileNameUtf8.empty()) {
-        title = ShawarmaUI::Context::Utf8ToWide(vp0.fileNameUtf8 + "  |  " + vp1.fileNameUtf8) + L" - Worick B. Viewer";
+        title = KTUI::Context::Utf8ToWide(vp0.fileNameUtf8 + "  |  " + vp1.fileNameUtf8) + L" - Worick B. Viewer";
     } else if (state.splitScreen && !vp1.fileNameUtf8.empty() && vp0.fileNameUtf8.empty()) {
-        title = ShawarmaUI::Context::Utf8ToWide(vp1.fileNameUtf8) + L" - Worick B. Viewer";
+        title = KTUI::Context::Utf8ToWide(vp1.fileNameUtf8) + L" - Worick B. Viewer";
     } else if (!vp0.fileNameUtf8.empty()) {
-        title = ShawarmaUI::Context::Utf8ToWide(vp0.fileNameUtf8) + L" - Worick B. Viewer";
+        title = KTUI::Context::Utf8ToWide(vp0.fileNameUtf8) + L" - Worick B. Viewer";
     }
     SetWindowTextW(hwnd, title.c_str());
 }
@@ -538,7 +538,7 @@ static bool LoadImageFile(int viewIdx, const fs::path& filepath, HWND hwnd) {
         vp.imgW = sz.width;
         vp.imgH = sz.height;
         vp.rotation = 0;
-        vp.fileNameUtf8 = ShawarmaUI::Context::WideToUtf8(filepath.filename().wstring());
+        vp.fileNameUtf8 = KTUI::Context::WideToUtf8(filepath.filename().wstring());
         FitToWindow(viewIdx, hwnd);
         ResetAutoHideTimer(hwnd);
         UpdateWindowTitle(hwnd);
@@ -754,7 +754,7 @@ static void DrawViewportHUD(int viewIdx, D2D1_RECT_F vr, HWND hwnd) {
     ID2D1Bitmap* pBitmap = vp.GetBitmap();
     float scale = g_ui.dpiScale;
     float viewW = vr.right - vr.left;
-    bool isLight = (g_ui.currentTheme == ShawarmaUI::Theme::LightClean);
+    bool isLight = (g_ui.currentTheme == KTUI::Theme::LightGlass);
 
     g_ui.PushID(viewIdx);
 
@@ -766,12 +766,12 @@ static void DrawViewportHUD(int viewIdx, D2D1_RECT_F vr, HWND hwnd) {
         if (state.splitScreen && state.activeView == viewIdx) {
             infoStr = "● " + infoStr;
         }
-        ShawarmaUI::Color badgeAccent = isLight
+        KTUI::Color badgeAccent = isLight
             ? g_ui.style.borderFocus
             : ((state.splitScreen && state.activeView == viewIdx) ? g_ui.style.borderFocus : g_ui.style.accent);
         g_ui.SetCursorPos(badgeX, badgeY).Badge(infoStr, badgeAccent);
     } else if (state.splitScreen) {
-        ShawarmaUI::Color emptyCol = isLight ? g_ui.style.text : ShawarmaUI::Color(170, 175, 190);
+        KTUI::Color emptyCol = isLight ? g_ui.style.text : KTUI::Color(170, 175, 190);
         g_ui.SetCursorPos(badgeX, badgeY)
             .Badge(viewIdx == 0 ? "Lado Esquerdo • Arraste ou Abra uma Imagem" : "Lado Direito • Arraste ou Abra uma Imagem", emptyCol);
     }
@@ -805,7 +805,7 @@ static void DrawViewportHUD(int viewIdx, D2D1_RECT_F vr, HWND hwnd) {
     g_ui.SetCursorPos(barX, barY);
     if (auto bar = g_ui.Panel("", g_ui.style.accent, totalLogicalW)) {
         auto drawBtn = [&](int iconIdx, int w, int h, const char* tip, bool activeHighlight = false) -> bool {
-            ShawarmaUI::Color bg = activeHighlight ? g_ui.style.toggleActive : ShawarmaUI::Color(0, 0, 0, 0);
+            KTUI::Color bg = activeHighlight ? g_ui.style.toggleActive : KTUI::Color(0, 0, 0, 0);
             bool clicked = g_ui.IconButton(w, h, [=](int bx, int by, int bw, int bh) {
                 if (pIconBrush && pStrokeStyle) {
                     D2D1_RECT_F r = D2D1::RectF(static_cast<float>(bx), static_cast<float>(by), static_cast<float>(bx + bw), static_cast<float>(by + bh));
@@ -1177,7 +1177,7 @@ int main() {
     SetProcessDPIAware();
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-    g_ui.ApplyTheme(ShawarmaUI::Theme::CrimsonGold);
+    g_ui.ApplyTheme(KTUI::Theme::SilverFang);
     g_ui.EnableThemePersistence(L"Worick B. Viewer");
     ApplyViewerTheme(g_ui.currentTheme);
 
@@ -1187,8 +1187,15 @@ int main() {
     HICON hIconBig = reinterpret_cast<HICON>(LoadImageW(hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR));
     HICON hIconSmall = reinterpret_cast<HICON>(LoadImageW(hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
 
-    WNDCLASSEXW wc = { sizeof(wc), CS_HREDRAW | CS_VREDRAW, WndProc, 0, 0, hInstance, hIconBig,
-                       LoadCursor(nullptr, IDC_ARROW), nullptr, nullptr, L"D2DViewerClass", hIconSmall };
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = hInstance;
+    wc.hIcon = hIconBig;
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.lpszClassName = L"D2DViewerClass";
+    wc.hIconSm = hIconSmall;
     RegisterClassExW(&wc);
 
     HWND hwnd = CreateWindowW(wc.lpszClassName, L"Worick B. Viewer", WS_OVERLAPPEDWINDOW,
