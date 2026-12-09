@@ -43,7 +43,7 @@ jobs:
             -Wno-ignored-qualifiers -s -std=c++17 \
             -I. -Ithird_party -Ideps/KTUIKit/include \
             main.cpp resource.o third_party/webp/libwebp.a \
-            -Ithird_party/nanosvg -ld2d1 -ldwrite -ldwmapi \
+            -ld2d1 -ldwrite -ldwmapi -lshlwapi \
             -lwindowscodecs -lole32 -lgdi32 -lmsimg32 \
             -lcomdlg32 -lshell32 -ladvapi32 \
             -Wl,--gc-sections -static -mwindows \
