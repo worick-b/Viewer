@@ -1072,7 +1072,7 @@ static void OnPaint(HWND hwnd) {
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     bool uiCaptured = g_ui.HandleExternalMessage(msg, wParam, lParam);
-    bool hasAnyContent = state.views.at(0).HasContent() || state.views.at(1).HasContent();
+    bool hasAnyBitmap = (state.views.at(0).GetBitmap() != nullptr) || (state.views.at(1).GetBitmap() != nullptr);
 
     switch (msg) {
         case WM_ERASEBKGND:
@@ -1087,7 +1087,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
 
         case WM_TIMER: {
-            if (wParam == kTimerAutoHide && state.draggingView == -1 && !g_ui.IsAnyItemHovered() && hasAnyContent && GetActiveWindow() == hwnd) {
+            if (wParam == kTimerAutoHide && state.draggingView == -1 && !g_ui.IsAnyItemHovered() && hasAnyBitmap && GetActiveWindow() == hwnd) {
                 KillTimer(hwnd, kTimerAutoHide);
                 state.showUI = false;
                 if (state.cursorVisible) {
@@ -1153,7 +1153,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             POINT pt = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
             ScreenToClient(hwnd, &pt);
             int targetView = GetViewAtPoint(hwnd, pt.x);
-            if (state.views.at(static_cast<size_t>(targetView)).HasContent()) {
+            if (state.views.at(static_cast<size_t>(targetView)).GetBitmap()) {
                 state.activeView = targetView;
                 short delta = GET_WHEEL_DELTA_WPARAM(wParam);
                 bool ctrlDown = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -1170,7 +1170,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             state.activeView = targetView;
             InvalidateRect(hwnd, nullptr, FALSE);
 
-            if (!uiCaptured && state.views.at(static_cast<size_t>(targetView)).HasContent()) {
+            if (!uiCaptured && state.views.at(static_cast<size_t>(targetView)).GetBitmap()) {
                 state.draggingView = targetView;
                 state.lastMouse = pt;
                 SetCapture(hwnd);
