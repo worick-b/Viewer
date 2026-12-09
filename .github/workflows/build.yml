@@ -1,4 +1,4 @@
-name: Build & Auto-Publish Worick B. Viewer
+name: Build Viewer
 
 on:
   workflow_dispatch:
