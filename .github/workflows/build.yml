@@ -14,11 +14,11 @@ jobs:
       - name: Checkout Viewer Repository
         uses: actions/checkout@v4
 
-      - name: Checkout KTUIKit Library
+      - name: Checkout KiraThorneUI Library
         uses: actions/checkout@v4
         with:
-          repository: worick-b/KTUIKit
-          path: deps/KTUIKit
+          repository: worick-b/KiraThorneUI
+          path: deps/KiraThorneUI
 
       - name: Setup MSYS2 (UCRT64)
         uses: msys2/setup-msys2@v2
@@ -41,7 +41,7 @@ jobs:
             -ffunction-sections -fdata-sections -Wall -Wextra \
             -Wno-unused-function -Wno-attributes -Wno-cast-function-type \
             -Wno-ignored-qualifiers -s -std=c++17 \
-            -I. -Ithird_party -Ideps/KTUIKit/include \
+            -I. -Ithird_party -Ideps/KiraThorneUI/include \
             main.cpp resource.o third_party/webp/libwebp.a \
             -ld2d1 -ldwrite -ldwmapi -lshlwapi \
             -lwindowscodecs -lole32 -lgdi32 -lmsimg32 \
