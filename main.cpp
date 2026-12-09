@@ -2,10 +2,14 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <shlwapi.h>
 #include <dwmapi.h>
 #include <d2d1.h>
+#include <d2d1_3.h>
 #include <dwrite.h>
 #include <wincodec.h>
+
+#pragma comment(lib, "shlwapi.lib")
 
 #include <algorithm>
 #include <array>
@@ -18,8 +22,13 @@
 #include <string_view>
 #include <vector>
 
-#include "webp/decode.h"
+#include "third_party/webp/decode.h"
 #include "KiraThorneUI.h"
+
+#define NANOSVG_IMPLEMENTATION
+#include "third_party/nanosvg/nanosvg.h"
+#define NANOSVGRAST_IMPLEMENTATION
+#include "third_party/nanosvg/nanosvgrast.h"
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -52,6 +61,7 @@ void SafeRelease(T** ppT) noexcept {
 struct Viewport {
     std::vector<ID2D1Bitmap*> frames;
     std::vector<UINT> delays;
+    ID2D1SvgDocument* svgDoc = nullptr;
     size_t currentFrame = 0;
     bool isIconFile = false;
 
@@ -72,8 +82,13 @@ struct Viewport {
         return frames.at(currentFrame % frames.size());
     }
 
+    [[nodiscard]] bool HasContent() const noexcept {
+        return (svgDoc != nullptr) || !frames.empty();
+    }
+
     void Clear(HWND hwnd, UINT timerId) {
         if (hwnd) KillTimer(hwnd, timerId);
+        SafeRelease(&svgDoc);
         for (auto* bmp : frames) SafeRelease(&bmp);
         frames.clear();
         delays.clear();
@@ -103,14 +118,15 @@ struct AppState {
 } state;
 
 [[nodiscard]] static bool IsImageExt(const fs::path& p) {
-    constexpr std::array<std::wstring_view, 19> kExts = {
+    constexpr std::array<std::wstring_view, 20> kExts = {
         L".jpg", L".jpeg", L".jpe", L".jfif",
         L".png", L".bmp", L".dib",
         L".gif", L".webp",
         L".tif", L".tiff",
         L".ico", L".cur",
         L".wdp", L".jxr",
-        L".heic", L".heif", L".avif"
+        L".heic", L".heif", L".avif",
+        L".svg"
     };
     std::wstring ext = p.extension().wstring();
     std::transform(ext.begin(), ext.end(), ext.begin(), [](wchar_t c) {
@@ -143,7 +159,8 @@ static void FitToWindow(int viewIdx, HWND hwnd) {
 
     float scaleX = (viewW * 0.90f) / w;
     float scaleY = (viewH * 0.86f) / h;
-    vp.zoom = std::clamp(std::min(scaleX, scaleY), 0.05f, 1.0f);
+    float maxAutoZoom = (vp.svgDoc != nullptr) ? 8.0f : 1.0f;
+    vp.zoom = std::clamp(std::min(scaleX, scaleY), 0.05f, maxAutoZoom);
     vp.panX = 0.0f;
     vp.panY = 0.0f;
 }
@@ -263,6 +280,58 @@ static void ResetAutoHideTimer(HWND hwnd) {
         InvalidateRect(hwnd, nullptr, FALSE);
     }
     SetTimer(hwnd, kTimerAutoHide, 2000, nullptr);
+}
+
+static bool LoadSvgFile(Viewport& vp, const fs::path& filepath) {
+    if (!pRenderTarget) return false;
+
+    ID2D1DeviceContext5* pDC5 = nullptr;
+    if (FAILED(pRenderTarget->QueryInterface(IID_PPV_ARGS(&pDC5))) || !pDC5) {
+        return false;
+    }
+
+    IStream* pStream = nullptr;
+    if (FAILED(SHCreateStreamOnFileW(filepath.wstring().c_str(), STGM_READ | STGM_SHARE_DENY_WRITE, &pStream))) {
+        SafeRelease(&pDC5);
+        return false;
+    }
+
+    ID2D1SvgDocument* pDoc = nullptr;
+    HRESULT hr = pDC5->CreateSvgDocument(pStream, D2D1::SizeF(512.0f, 512.0f), &pDoc);
+    SafeRelease(&pStream);
+    SafeRelease(&pDC5);
+
+    if (FAILED(hr) || !pDoc) return false;
+
+    ID2D1SvgElement* pRoot = nullptr;
+    pDoc->GetRoot(&pRoot);
+
+    float w = 512.0f;
+    float h = 512.0f;
+    if (pRoot) {
+        D2D1_SVG_LENGTH widthLen{};
+        D2D1_SVG_LENGTH heightLen{};
+        bool hasW = SUCCEEDED(pRoot->GetAttributeValue(L"width", &widthLen)) && widthLen.value > 0.0f;
+        bool hasH = SUCCEEDED(pRoot->GetAttributeValue(L"height", &heightLen)) && heightLen.value > 0.0f;
+
+        D2D1_SVG_VIEWBOX viewBox{};
+        bool hasVB = SUCCEEDED(pRoot->GetAttributeValue(L"viewBox", D2D1_SVG_ATTRIBUTE_POD_TYPE_VIEWBOX, &viewBox, sizeof(viewBox)));
+
+        if (hasW && hasH) {
+            w = widthLen.value;
+            h = heightLen.value;
+        } else if (hasVB && viewBox.width > 0.0f && viewBox.height > 0.0f) {
+            w = viewBox.width;
+            h = viewBox.height;
+        }
+        SafeRelease(&pRoot);
+    }
+
+    pDoc->SetViewportSize(D2D1::SizeF(w, h));
+    vp.svgDoc = pDoc;
+    vp.imgW = w;
+    vp.imgH = h;
+    return true;
 }
 
 [[nodiscard]] static constexpr uint32_t ReadLE24(const uint8_t* p) noexcept {
@@ -455,7 +524,9 @@ static bool LoadImageFile(int viewIdx, const fs::path& filepath, HWND hwnd) {
     bool isIco = (ext == L".ico" || ext == L".cur");
     bool loaded = false;
 
-    if (ext == L".webp") {
+    if (ext == L".svg") {
+        loaded = LoadSvgFile(vp, filepath);
+    } else if (ext == L".webp") {
         loaded = LoadWebPFile(vp, filepath);
     }
 
@@ -532,18 +603,22 @@ static bool LoadImageFile(int viewIdx, const fs::path& filepath, HWND hwnd) {
         });
     }
 
-    ID2D1Bitmap* pFirst = vp.GetBitmap();
-    if (loaded && pFirst) {
-        D2D1_SIZE_F sz = pFirst->GetSize();
-        vp.imgW = sz.width;
-        vp.imgH = sz.height;
+    if (loaded && vp.HasContent()) {
+        if (vp.svgDoc == nullptr) {
+            ID2D1Bitmap* pFirst = vp.GetBitmap();
+            if (pFirst) {
+                D2D1_SIZE_F sz = pFirst->GetSize();
+                vp.imgW = sz.width;
+                vp.imgH = sz.height;
+            }
+        }
         vp.rotation = 0;
         vp.fileNameUtf8 = KTUI::Context::WideToUtf8(filepath.filename().wstring());
         FitToWindow(viewIdx, hwnd);
         ResetAutoHideTimer(hwnd);
         UpdateWindowTitle(hwnd);
 
-        if (!vp.isIconFile && vp.frames.size() > 1) {
+        if (vp.svgDoc == nullptr && !vp.isIconFile && vp.frames.size() > 1) {
             SetTimer(hwnd, timerId, vp.delays.front(), nullptr);
         }
         InvalidateRect(hwnd, nullptr, FALSE);
@@ -552,88 +627,6 @@ static bool LoadImageFile(int viewIdx, const fs::path& filepath, HWND hwnd) {
     return false;
 }
 
-static void OpenFileAndScanFolder(int viewIdx, const fs::path& targetFile, HWND hwnd) {
-    Viewport& vp = state.views.at(static_cast<size_t>(viewIdx));
-    vp.folderFiles.clear();
-    vp.currentIndex = -1;
-
-    fs::path dir = targetFile.parent_path();
-    if (dir.empty()) dir = fs::current_path();
-
-    for (const auto& entry : fs::directory_iterator(dir)) {
-        if (entry.is_regular_file() && IsImageExt(entry.path())) {
-            vp.folderFiles.push_back(entry.path());
-        }
-    }
-    std::sort(vp.folderFiles.begin(), vp.folderFiles.end());
-
-    for (int i = 0; i < static_cast<int>(vp.folderFiles.size()); ++i) {
-        if (fs::equivalent(vp.folderFiles.at(static_cast<size_t>(i)), targetFile)) {
-            vp.currentIndex = i;
-            break;
-        }
-    }
-    LoadImageFile(viewIdx, targetFile, hwnd);
-}
-
-static void OpenDialog(int viewIdx, HWND hwnd) {
-    KillTimer(hwnd, kTimerAutoHide);
-    if (!state.cursorVisible) {
-        ShowCursor(TRUE);
-        state.cursorVisible = true;
-    }
-
-    std::array<wchar_t, MAX_PATH> filename{};
-    OPENFILENAMEW ofn{};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = hwnd;
-    ofn.lpstrFilter = L"Imagens\0*.jpg;*.jpeg;*.jpe;*.jfif;*.png;*.bmp;*.dib;*.gif;*.webp;*.tif;*.tiff;*.ico;*.cur;*.wdp;*.jxr;*.heic;*.heif;*.avif\0Todos\0*.*\0";
-    ofn.lpstrFile = filename.data();
-    ofn.nMaxFile = static_cast<DWORD>(filename.size());
-    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    if (GetOpenFileNameW(&ofn)) {
-        OpenFileAndScanFolder(viewIdx, fs::path(filename.data()), hwnd);
-    }
-}
-
-static void ApplyZoomStep(int viewIdx, bool zoomIn, float step) {
-    Viewport& vp = state.views.at(static_cast<size_t>(viewIdx));
-    if (!vp.GetBitmap()) return;
-
-    float snapped = std::round(vp.zoom / step) * step;
-    if (zoomIn) {
-        vp.zoom = (snapped > vp.zoom + 0.002f) ? snapped : (snapped + step);
-    } else {
-        vp.zoom = (snapped < vp.zoom - 0.002f) ? snapped : (snapped - step);
-    }
-    vp.zoom = std::clamp(vp.zoom, 0.05f, 64.0f);
-}
-
-static void DrawVectorIcon(ID2D1HwndRenderTarget* rt, ID2D1SolidColorBrush* brush, ID2D1StrokeStyle* strokeStyle, int idx, D2D1_RECT_F r) {
-    float cx = (r.left + r.right) * 0.5f;
-    float cy = (r.top + r.bottom) * 0.5f;
-    float s = 1.8f;
-
-    if (idx == 0) { // Abrir (Pasta)
-        rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 8, cy - 3, cx + 8, cy + 6), 1.5f, 1.5f), brush, s, strokeStyle);
-        rt->DrawLine(D2D1::Point2F(cx - 8, cy - 3), D2D1::Point2F(cx - 4, cy - 6), brush, s, strokeStyle);
-        rt->DrawLine(D2D1::Point2F(cx - 4, cy - 6), D2D1::Point2F(cx + 1, cy - 6), brush, s, strokeStyle);
-        rt->DrawLine(D2D1::Point2F(cx + 1, cy - 6), D2D1::Point2F(cx + 3, cy - 3), brush, s, strokeStyle);
-    } else if (idx == 1 || idx == 2) { // Lupa + / -
-        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx - 2, cy - 2), 5.5f, 5.5f), brush, s, strokeStyle);
-        rt->DrawLine(D2D1::Point2F(cx + 2, cy + 2), D2D1::Point2F(cx + 7, cy + 7), brush, s + 0.3f, strokeStyle);
-        rt->DrawLine(D2D1::Point2F(cx - 4.5f, cy - 2), D2D1::Point2F(cx + 0.5f, cy - 2), brush, 1.5f, strokeStyle);
-        if (idx == 1) rt->DrawLine(D2D1::Point2F(cx - 2, cy - 4.5f), D2D1::Point2F(cx - 2, cy + 0.5f), brush, 1.5f, strokeStyle);
-    } else if (idx == 3) { // Ajustar a tela
-        rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx - 7, cy - 5.5f, cx + 7, cy + 5.5f), 1.5f, 1.5f), brush, s, strokeStyle);
-        rt->DrawRectangle(D2D1::RectF(cx - 3.5f, cy - 2.5f, cx + 3.5f, cy + 2.5f), brush, 1.3f, strokeStyle);
-    } else if (idx == 4) { // Anterior (<)
-        rt->DrawLine(D2D1::Point2F(cx + 3, cy - 6.5f), D2D1::Point2F(cx - 3.5f, cy), brush, 2.2f, strokeStyle);
-        rt->DrawLine(D2D1::Point2F(cx - 3.5f, cy), D2D1::Point2F(cx + 3, cy + 6.5f), brush, 2.2f, strokeStyle);
-    } else if (idx == 5) { // Proxima (>)
-        rt->DrawLine(D2D1::Point2F(cx - 3, cy - 6.5f), D2D1::Point2F(cx + 3, cy), brush, 2.2f, strokeStyle);
-        rt->DrawLine(D2D1::Point2F(cx + 3, cy), D2D1::Point2F(cx - 3, cy + 6.5f), brush, 2.2f, strokeStyle);
-    } else if (idx == 6 || idx == 7) { // Girar Esquerda (6) / Girar Direita (7)
         ID2D1PathGeometry* pGeo = nullptr;
         float rArc = 6.0f;
         if (SUCCEEDED(pD2DFactory->CreatePathGeometry(&pGeo))) {
@@ -718,8 +711,7 @@ static void ToggleFullscreen(HWND hwnd) {
 
 static void DrawViewportImage(int viewIdx, D2D1_RECT_F vr) {
     const Viewport& vp = state.views.at(static_cast<size_t>(viewIdx));
-    ID2D1Bitmap* pBitmap = vp.GetBitmap();
-    if (!pBitmap) return;
+    if (!vp.HasContent()) return;
 
     float viewW = vr.right - vr.left;
     float viewH = vr.bottom - vr.top;
@@ -739,19 +731,30 @@ static void DrawViewportImage(int viewIdx, D2D1_RECT_F vr) {
 
     if (pCheckerBrush) pRenderTarget->FillRectangle(imgRect, pCheckerBrush);
 
-    bool useNearest = vp.pixelArtMode || (state.draggingView == viewIdx);
-    D2D1_BITMAP_INTERPOLATION_MODE interp = useNearest
-        ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
-        : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR;
+    if (vp.svgDoc != nullptr) {
+        ID2D1DeviceContext5* pDC5 = nullptr;
+        if (SUCCEEDED(pRenderTarget->QueryInterface(IID_PPV_ARGS(&pDC5))) && pDC5) {
+            pRenderTarget->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            pDC5->DrawSvgDocument(vp.svgDoc);
+            pRenderTarget->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+            SafeRelease(&pDC5);
+        }
+    } else if (ID2D1Bitmap* pBitmap = vp.GetBitmap()) {
+        bool useNearest = vp.pixelArtMode || (state.draggingView == viewIdx);
+        D2D1_BITMAP_INTERPOLATION_MODE interp = useNearest
+            ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
+            : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR;
 
-    pRenderTarget->DrawBitmap(pBitmap, imgRect, 1.0f, interp);
+        pRenderTarget->DrawBitmap(pBitmap, imgRect, 1.0f, interp);
+    }
+
     pRenderTarget->SetTransform(D2D1::Matrix3x2F::Identity());
     pRenderTarget->PopAxisAlignedClip();
 }
 
 static void DrawViewportHUD(int viewIdx, D2D1_RECT_F vr, HWND hwnd) {
     Viewport& vp = state.views.at(static_cast<size_t>(viewIdx));
-    ID2D1Bitmap* pBitmap = vp.GetBitmap();
+    bool hasContent = vp.HasContent();
     float scale = g_ui.dpiScale;
     float viewW = vr.right - vr.left;
     bool isLight = (g_ui.currentTheme == KTUI::Theme::LightGlass);
@@ -760,9 +763,12 @@ static void DrawViewportHUD(int viewIdx, D2D1_RECT_F vr, HWND hwnd) {
 
     int badgeX = static_cast<int>(vr.left + 14 * scale);
     int badgeY = static_cast<int>(vr.top + 14 * scale);
-    if (pBitmap) {
+    if (hasContent) {
         std::string infoStr = std::to_string(static_cast<int>(vp.imgW)) + " x " + std::to_string(static_cast<int>(vp.imgH)) +
                               "  •  " + std::to_string(static_cast<int>(vp.zoom * 100.0f + 0.5f)) + "%";
+        if (vp.svgDoc != nullptr) {
+            infoStr += "  •  SVG";
+        }
         if (state.splitScreen && state.activeView == viewIdx) {
             infoStr = "● " + infoStr;
         }
@@ -821,17 +827,17 @@ static void DrawViewportHUD(int viewIdx, D2D1_RECT_F vr, HWND hwnd) {
             PostMessageW(hwnd, WM_APP + 2, static_cast<WPARAM>(viewIdx), 0);
         }
         g_ui.SameLine();
-        if (drawBtn(1, btnW, btnH, "Aumentar Zoom (+25%)") && pBitmap) {
+        if (drawBtn(1, btnW, btnH, "Aumentar Zoom (+25%)") && hasContent) {
             state.activeView = viewIdx;
             ApplyZoomStep(viewIdx, true, 0.25f);
         }
         g_ui.SameLine();
-        if (drawBtn(2, btnW, btnH, "Diminuir Zoom (-25%)") && pBitmap) {
+        if (drawBtn(2, btnW, btnH, "Diminuir Zoom (-25%)") && hasContent) {
             state.activeView = viewIdx;
             ApplyZoomStep(viewIdx, false, 0.25f);
         }
         g_ui.SameLine();
-        if (drawBtn(3, btnW, btnH, "Ajustar a Tela (Espaco)") && pBitmap) {
+        if (drawBtn(3, btnW, btnH, "Ajustar a Tela (Espaco)") && hasContent) {
             state.activeView = viewIdx;
             FitToWindow(viewIdx, hwnd);
         }
@@ -848,12 +854,12 @@ static void DrawViewportHUD(int viewIdx, D2D1_RECT_F vr, HWND hwnd) {
             LoadImageFile(viewIdx, vp.folderFiles.at(static_cast<size_t>(vp.currentIndex)), hwnd);
         }
         g_ui.SameLine();
-        if (drawBtn(6, btnW, btnH, "Girar Esquerda") && pBitmap) {
+        if (drawBtn(6, btnW, btnH, "Girar Esquerda") && hasContent) {
             state.activeView = viewIdx;
             vp.rotation = (vp.rotation + 3) % 4;
         }
         g_ui.SameLine();
-        if (drawBtn(7, btnW, btnH, "Girar Direita") && pBitmap) {
+        if (drawBtn(7, btnW, btnH, "Girar Direita") && hasContent) {
             state.activeView = viewIdx;
             vp.rotation = (vp.rotation + 1) % 4;
         }
@@ -990,7 +996,7 @@ static void OnPaint(HWND hwnd) {
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     bool uiCaptured = g_ui.HandleExternalMessage(msg, wParam, lParam);
-    bool hasAnyBitmap = (state.views.at(0).GetBitmap() != nullptr) || (state.views.at(1).GetBitmap() != nullptr);
+    bool hasAnyContent = state.views.at(0).HasContent() || state.views.at(1).HasContent();
 
     switch (msg) {
         case WM_ERASEBKGND:
@@ -1005,7 +1011,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
 
         case WM_TIMER: {
-            if (wParam == kTimerAutoHide && state.draggingView == -1 && !g_ui.IsAnyItemHovered() && hasAnyBitmap && GetActiveWindow() == hwnd) {
+            if (wParam == kTimerAutoHide && state.draggingView == -1 && !g_ui.IsAnyItemHovered() && hasAnyContent && GetActiveWindow() == hwnd) {
                 KillTimer(hwnd, kTimerAutoHide);
                 state.showUI = false;
                 if (state.cursorVisible) {
@@ -1071,7 +1077,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             POINT pt = { static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
             ScreenToClient(hwnd, &pt);
             int targetView = GetViewAtPoint(hwnd, pt.x);
-            if (state.views.at(static_cast<size_t>(targetView)).GetBitmap()) {
+            if (state.views.at(static_cast<size_t>(targetView)).HasContent()) {
                 state.activeView = targetView;
                 short delta = GET_WHEEL_DELTA_WPARAM(wParam);
                 bool ctrlDown = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -1088,7 +1094,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             state.activeView = targetView;
             InvalidateRect(hwnd, nullptr, FALSE);
 
-            if (!uiCaptured && state.views.at(static_cast<size_t>(targetView)).GetBitmap()) {
+            if (!uiCaptured && state.views.at(static_cast<size_t>(targetView)).HasContent()) {
                 state.draggingView = targetView;
                 state.lastMouse = pt;
                 SetCapture(hwnd);
@@ -1117,7 +1123,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             return 0;
         }
-
         case WM_LBUTTONUP: {
             if (uiCaptured) {
                 InvalidateRect(hwnd, nullptr, FALSE);
