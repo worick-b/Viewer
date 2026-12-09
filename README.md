@@ -2,7 +2,7 @@
 
 | Worick B. — Image Viewer |
 | :--- |
-| A fast, single-executable hardware-accelerated image viewer designed for instant startup, smooth zooming/panning, split-screen comparison, and native support for animated and vector formats. |
+| A sexy, single-executable hardware-accelerated image viewer designed for instant startup, smooth zooming/panning, split-screen comparison, and native support for animated and vector formats. |
 
 ## ✨ Key Features
 
