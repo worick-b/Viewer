@@ -14,11 +14,11 @@ jobs:
       - name: Checkout Viewer Repository
         uses: actions/checkout@v4
 
-      - name: Checkout ShawarmaUI Library
+      - name: Checkout KTUIKit Library
         uses: actions/checkout@v4
         with:
-          repository: worick-b/ShawarmaUI
-          path: deps/ShawarmaUI
+          repository: worick-b/KTUIKit
+          path: deps/KTUIKit
 
       - name: Setup MSYS2 (MinGW-w64)
         uses: msys2/setup-msys2@v2
@@ -41,10 +41,11 @@ jobs:
             -ffunction-sections -fdata-sections -Wall -Wextra \
             -Wno-unused-function -Wno-attributes -Wno-cast-function-type \
             -Wno-ignored-qualifiers -s -std=c++17 \
-            -I. -Ideps/ShawarmaUI/include \
-            main.cpp resource.o webp/libwebp.a \
-            -ld2d1 -ldwrite -ldwmapi -lwindowscodecs -lole32 \
-            -lgdi32 -lmsimg32 -lcomdlg32 -lshell32 -ladvapi32 \
+            -I. -Ithird_party -Ideps/KTUIKit/include \
+            main.cpp resource.o third_party/webp/libwebp.a \
+            -Ithird_party/nanosvg -ld2d1 -ldwrite -ldwmapi \
+            -lwindowscodecs -lole32 -lgdi32 -lmsimg32 \
+            -lcomdlg32 -lshell32 -ladvapi32 \
             -Wl,--gc-sections -static -mwindows \
             -o "Worick-B.Viewer.exe"
 
