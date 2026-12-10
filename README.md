@@ -38,10 +38,3 @@
 | **`F11`** | Toggle Borderless Fullscreen |
 | **`Esc`** | Exit solo panel -> Exit Fullscreen -> Close app |
 | **Drag & Drop** | Open image directly into Left or Right viewport |
-
-## 🚀 Building (MSYS2 UCRT64 / GCC C++17)
-
-| Step | Details |
-| :--- | :--- |
-| **Instructions** | Take [KTUIKit](https://github.com/worick-b/KTUIKit), then compile into a standalone executable: |
-| **Command** | `g++ -Os -pipe -msse4.2 -fno-math-errno -fno-trapping-math -fno-rtti -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers -s -std=c++17 -I. -Ithird_party -Ideps/KTUIKit/include main.cpp resource.o third_party/webp/libwebp.a -ld2d1 -ldwrite -ldwmapi -lshlwapi -lwindowscodecs -lole32 -lgdi32 -lmsimg32 -lcomdlg32 -lshell32 -ladvapi32 -Wl,--gc-sections -static -mwindows -o "Worick-B.Viewer.exe"` |
