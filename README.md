@@ -2,39 +2,39 @@
 
 | Worick B. — Image Viewer |
 | :--- |
-| A sexy, single-executable hardware-accelerated image viewer designed for instant startup, smooth zooming/panning, split-screen comparison, and native support for animated and vector formats. |
+| Sexy, single-executable GPU image viewer. Built for instant startup, smooth zoom, split-screen comparison, and native animated/vector support. |
 
-## ✨ Key Features
+## ✨ Features
 
-| Feature | Details |
+| Feature | What it does |
 | :--- | :--- |
-| **Engine** | Smooth Direct2D GPU rendering with real-time zoom (`5%` up to `6400%`), drag-to-pan, rotation, and fullscreen mode (`F11`). |
-| **Native Vector SVG Renderer** | Hardware-accelerated Direct2D SVG rendering, with infinite resolution scaling and crisp edges at any zoom level. |
-| **Native Static & Animated WebP Decoder** | Built-in RIFF/WebP animation composer, with accurate per-frame delays, alpha premultiplication, and canvas disposal — alongside animated **GIF** support. |
-| **Multi-Resolution Icon & Cursor Inspector** | Automatically sorts embedded icon layers from largest to smallest and lets you switch between resolutions on the fly (`1/6`, `16x16` up to `256x256`) (`.ico` / `.cur`). |
-| **Split-Screen Comparison Mode** | View two images side-by-side in independent viewports (`50/50`), expand either panel solo, and drag-and-drop files directly onto the left or right half. |
-| **Pixel Art & Smooth Filtering Toggle** | Switch instantly between **Nearest-Neighbor** (crisp pixel-art edges) and **Linear** interpolation. |
-| **Auto-Hiding Floating HUD** | Minimalist translucent control bar and resolution badge that automatically fade out after 2 seconds of inactivity and sync across built-in themes. |
-| **It's** | `A personal project, don't expect a dev master blaster (12" Version)`. |
+| **GPU Engine** | Direct2D rendering with `5%`–`6400%` zoom, drag-to-pan, rotation, and fullscreen (`F11`). |
+| **Native SVG** | Hardware-accelerated vector rendering with crisp edges at any zoom. |
+| **WebP & GIF** | Native animated and static playback with accurate frame timing and alpha support. |
+| **Icon Inspector** | Sorts embedded `.ico` / `.cur` layers (`16x16` to `256x256`) to switch resolutions on the fly. |
+| **Split-Screen** | Side-by-side (`50/50`) comparison with solo view and independent drag-and-drop. |
+| **Pixel Art Mode** | Instant toggle between **Nearest-Neighbor** (crisp) and **Linear** (smooth) filtering. |
+| **Auto-Hide HUD** | Translucent control bar that fades out after 2s of inactivity and matches built-in themes. |
+| **Disclaimer** | `A personal project, don't expect a dev master blaster (12" Version)`. |
 
-## 📂 Supported Formats
+## 📂 Formats
 
-| Category | Formats |
+| Category | Extensions |
 | :--- | :--- |
-| **Standard & Web** | `.jpg`, `.jpeg`, `.jpe`, `.jfif`, `.png`, `.bmp`, `.dib`, `.webp` *(static & animated)*, `.gif` *(static & animated)* |
-| **Vector Graphics** | `.svg` *(native GPU vector rendering via Direct2D)* |
-| **Icons & Cursors** | `.ico`, `.cur` *(multi-layer resolution browser)* |
-| **High-Resolution & Modern** | `.tif`, `.tiff`, `.wdp`, `.jxr`, `.heic`, `.heif`, `.avif` *(via Windows Imaging Component)* |
+| **Standard & Web** | `.jpg`, `.jpeg`, `.jpe`, `.jfif`, `.png`, `.bmp`, `.dib`, `.webp`, `.gif` *(static & animated)* |
+| **Vector** | `.svg` *(Direct2D)* |
+| **Icons** | `.ico`, `.cur` *(multi-layer)* |
+| **Modern & Raw** | `.tif`, `.tiff`, `.wdp`, `.jxr`, `.heic`, `.heif`, `.avif` *(via WIC)* |
 
-## Controls & Shortcuts
+## ⌨️ Controls
 
-| Input / Shortcut | Action |
+| Input | Action |
 | :--- | :--- |
-| **Mouse Wheel** | Zoom in/out (`5%` steps) on hovered viewport |
-| **Ctrl + Mouse Wheel** | Fast zoom (`250%` steps) |
-| **Left Click + Drag** | Pan image inside active viewport |
-| **Left / Right Arrow** | Previous / Next image in current folder |
-| **Space** or **`0`** | Fit image to window & reset pan |
-| **`F11`** | Toggle Borderless Fullscreen |
-| **`Esc`** | Exit solo panel -> Exit Fullscreen -> Close app |
-| **Drag & Drop** | Open image directly into Left or Right viewport |
+| **Wheel** | Zoom (`5%` steps) |
+| **Ctrl + Wheel** | Fast zoom (`250%` steps) |
+| **Left Click + Drag** | Pan image |
+| **Left / Right Arrow** | Previous / Next image |
+| **Space** or **`0`** | Fit to window & reset pan |
+| **`F11`** | Toggle Fullscreen |
+| **`Esc`** | Exit solo $\rightarrow$ Exit fullscreen $\rightarrow$ Close app |
+| **Drag & Drop** | Load image into Left or Right viewport |
