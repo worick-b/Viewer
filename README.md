@@ -9,7 +9,7 @@
 | Feature | Details |
 | :--- | :--- |
 | **Engine** | Smooth Direct2D GPU rendering with real-time zoom (`5%` up to `6400%`), drag-to-pan, rotation, and fullscreen mode (`F11`). |
-| **Native Vector SVG Renderer** | Hardware-accelerated Direct2D SVG rendering (`ID2D1DeviceContext5`) with infinite resolution scaling and crisp edges at any zoom level. |
+| **Native Vector SVG Renderer** | Hardware-accelerated Direct2D SVG rendering, with infinite resolution scaling and crisp edges at any zoom level. |
 | **Native Static & Animated WebP Decoder** | Built-in RIFF/WebP animation composer, with accurate per-frame delays, alpha premultiplication, and canvas disposal — alongside animated **GIF** support. |
 | **Multi-Resolution Icon & Cursor Inspector** | Automatically sorts embedded icon layers from largest to smallest and lets you switch between resolutions on the fly (`1/6`, `16x16` up to `256x256`) (`.ico` / `.cur`). |
 | **Split-Screen Comparison Mode** | View two images side-by-side in independent viewports (`50/50`), expand either panel solo, and drag-and-drop files directly onto the left or right half. |
